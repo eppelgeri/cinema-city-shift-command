@@ -796,3 +796,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 });
+function bindAuthSwitchers() {
+  const showRegBtn =
+    document.getElementById('show-register-btn') ||
+    document.querySelector('[data-auth-switch="register"]');
+  const showLoginBtn =
+    document.getElementById('show-login-btn') ||
+    document.querySelector('[data-auth-switch="login"]');
+
+  const loginPanel =
+    document.getElementById('login-panel') ||
+    document.getElementById('login-form-box');
+  const registerPanel =
+    document.getElementById('register-panel') ||
+    document.getElementById('register-form-box');
+  const headingEl = document.getElementById('auth-heading');
+
+  function switchTo(mode) {
+    const isReg = mode === 'register';
+    if (loginPanel) loginPanel.classList.toggle('hidden', isReg);
+    if (registerPanel) registerPanel.classList.toggle('hidden', !isReg);
+    if (headingEl) {
+      headingEl.textContent = isReg ? 'Regisztráció' : 'Aréna Pláza Mozi beosztás';
+    }
+  }
+
+  if (showRegBtn && !showRegBtn.dataset.bound) {
+    showRegBtn.dataset.bound = '1';
+    showRegBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchTo('register');
+    });
+  }
+
+  if (showLoginBtn && !showLoginBtn.dataset.bound) {
+    showLoginBtn.dataset.bound = '1';
+    showLoginBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchTo('login');
+    });
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindAuthSwitchers);
+} else {
+  bindAuthSwitchers();
+}
