@@ -16,12 +16,12 @@
       <div class="brand-header">
         <img src="cinema_city_logo.jpg" alt="Cinema City" class="brand-logo" />
         <div>
-          <p class="eyebrow">// ARÉNA PLÁZA MOZI</p>
-          <h1 id="auth-heading">Aréna Pláza Mozi beosztás</h1>
+          <p class="eyebrow">// ARÉNA STÁB PORTÁL</p>
+          <h1 id="auth-heading">Beosztás &amp; Szekció Figyelő</h1>
         </div>
       </div>
 
-      <!-- BELÉPÉS NÉZET -->
+      <!-- 1. NYITÓ NÉZET: CSAK BELÉPÉS + REGISZTRÁCIÓ NYITÓ -->
       <div id="login-panel" class="auth-form">
         <label for="email-input">EMAIL</label>
         <input type="email" id="email-input" placeholder="nev@cinemacity.hu" autocomplete="email" />
@@ -34,26 +34,16 @@
         </div>
 
         <p class="auth-switch-text">
-          Még nincs fiókod?
           <button type="button" id="show-register-btn" class="link-btn">Regisztráció</button>
         </p>
       </div>
 
-      <!-- REGISZTRÁCIÓ NÉZET -->
+      <!-- 2. REGISZTRÁCIÓS NÉZET: CSAK A "Regisztráció" GOMBRA JÖN ELŐ -->
       <div id="register-panel" class="auth-form hidden">
-        <label for="reg-fullname">TELJES NÉV</label>
+        <label for="reg-fullname">Teljes név</label>
         <input type="text" id="reg-fullname" placeholder="Pl. Kiss Péter" autocomplete="name" />
 
-        <label for="reg-email-input">EMAIL</label>
-        <input type="email" id="reg-email-input" placeholder="nev@cinemacity.hu" autocomplete="email" />
-
-        <label for="reg-password-input">JELSZÓ</label>
-        <input type="password" id="reg-password-input" placeholder="Legalább 6 karakter" autocomplete="new-password" />
-
-        <label for="reg-password-confirm">JELSZÓ ÚJRA</label>
-        <input type="password" id="reg-password-confirm" placeholder="Írd be újra a jelszót" autocomplete="new-password" />
-
-        <label for="reg-role">MILYEN POZÍCIÓBA / SZEKCIÓBA MENNÉL?</label>
+        <label for="reg-role">Szekció / terület</label>
         <select id="reg-role" class="auth-select">
           <option value="bufe">Büfé</option>
           <option value="vip_bufe">VIP büfé</option>
@@ -61,13 +51,21 @@
           <option value="jegykezelo">Jegykezelő</option>
         </select>
 
+        <label for="reg-email-input">E-mail cím</label>
+        <input type="email" id="reg-email-input" placeholder="nev@cinemacity.hu" autocomplete="email" />
+
+        <label for="reg-password-input">Jelszó</label>
+        <input type="password" id="reg-password-input" placeholder="Legalább 6 karakter" autocomplete="new-password" />
+
+        <label for="reg-password-confirm">Jelszó újra</label>
+        <input type="password" id="reg-password-confirm" placeholder="Írd be újra a jelszót" autocomplete="new-password" />
+
         <div class="auth-actions">
           <button type="button" id="register-btn" class="btn-primary">REGISZTRÁCIÓ</button>
         </div>
 
         <p class="auth-switch-text">
-          Van már fiókod?
-          <button type="button" id="show-login-btn" class="link-btn">Belépés</button>
+          <button type="button" id="show-login-btn" class="link-btn">Vissza a belépéshez</button>
         </p>
       </div>
     </section>
