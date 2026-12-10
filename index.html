@@ -12,18 +12,19 @@
 
   <main class="app-container">
     <!-- BELÉPÉS / REGISZTRÁCIÓ PANEL -->
-    <section id="auth-box" class="card auth-card">
-      <div class="brand-top-row">
-        <div class="brand-header">
-          <img src="cinema_city_logo.jpg" alt="Cinema City" class="brand-logo" />
-          <span class="eyebrow">// ARÉNA PLÁZA MOZI</span>
+    <section id="auth-box" class="card auth-card" style="max-width: 480px; margin: 48px auto;">
+      <div class="brand-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <img src="cinema_city_logo.jpg" alt="Cinema City" class="brand-logo" style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px;" />
+          <div>
+            <p class="eyebrow" style="margin: 0;">// ARÉNA PLÁZA MOZI</p>
+            <h1 style="margin: 2px 0 0; font-size: 1.5rem;">Aréna Pláza Mozi <span class="accent">beosztás</span></h1>
+          </div>
         </div>
         <span class="status-pill">ONLINE</span>
       </div>
 
-      <h1 class="auth-title">Aréna Pláza Mozi <span class="accent">beosztás</span></h1>
-
-      <div class="auth-form">
+      <div class="auth-form" style="display: flex; flex-direction: column; gap: 10px;">
         <label for="reg-fullname">TELJES NÉV (REGISZTRÁCIÓHOZ)</label>
         <input type="text" id="reg-fullname" placeholder="Pl. Kiss Péter" autocomplete="name" />
 
@@ -33,9 +34,9 @@
         <label for="password-input">JELSZÓ</label>
         <input type="password" id="password-input" placeholder="••••••••••••" autocomplete="current-password" />
 
-        <div class="auth-actions">
-          <button type="button" id="login-btn" class="btn-primary">BELÉPÉS</button>
-          <button type="button" id="register-btn" class="btn-secondary">REGISZTRÁCIÓ</button>
+        <div class="auth-actions" style="display: flex; gap: 10px; margin-top: 8px;">
+          <button type="button" id="login-btn" class="btn-primary" style="flex: 1;">BELÉPÉS</button>
+          <button type="button" id="register-btn" class="btn-secondary" style="flex: 1;">REGISZTRÁCIÓ</button>
         </div>
       </div>
     </section>
@@ -45,7 +46,7 @@
       <header class="top-bar card">
         <div class="top-bar-left">
           <div class="status-line">
-            <img src="cinema_city_logo.jpg" alt="Logo" class="mini-logo" />
+            <img src="cinema_city_logo.jpg" alt="Logo" class="mini-logo" style="width: 28px; height: 28px; object-fit: cover; border-radius: 6px;" />
             <span class="eyebrow">// ARÉNA PLÁZA MOZI BEOSZTÁS</span>
             <span id="today-section-badge" class="badge">MAI SZEKCIÓ: BÜFÉ • 14-22 – Büfé</span>
           </div>
