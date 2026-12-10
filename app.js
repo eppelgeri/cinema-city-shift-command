@@ -2,7 +2,6 @@ const SUPABASE_URL = 'https://nifgwriqgnomevwukwvw.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_K2M2UsacEbKizJjQzIJp-Q_e8jL77CW';
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// Ide add meg az adminok e-mail címeit kisbetűvel:
 const ADMIN_EMAILS = [
   'eppel.gergo@gmail.com',
   'mozibeosztas@gmail.com'
@@ -21,6 +20,20 @@ let selectedTeamSection = 'Büfé';
 function setVisualMode(isLoggedIn) {
   document.body.classList.toggle('mode-app', isLoggedIn);
   document.body.classList.toggle('mode-login', !isLoggedIn);
+}
+
+function showAppShell(isLoggedIn) {
+  setVisualMode(isLoggedIn);
+
+  const authBox = document.getElementById('auth-box');
+  const loginView = document.getElementById('login-view');
+  const mainApp = document.getElementById('main-app');
+  const appView = document.getElementById('app-view');
+
+  if (authBox) authBox.classList.toggle('hidden', isLoggedIn);
+  if (loginView) loginView.classList.toggle('hidden', isLoggedIn);
+  if (mainApp) mainApp.classList.toggle('hidden', !isLoggedIn);
+  if (appView) appView.classList.toggle('hidden', !isLoggedIn);
 }
 
 function formatDateISO(date) {
@@ -50,63 +63,6 @@ function isDateLocked(targetDateStr) {
   return targetDateStr < todayStr;
 }
 
-// Felső kattintható szekció választó gombok
-document.querySelectorAll('.zone-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.zone-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    activeZone = btn.dataset.zone;
-  });
-});
-
-// Csapat fülön kattintható szekció-táblázat választók
-document.querySelectorAll('.team-tab-btn').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    document.querySelectorAll('.team-tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    selectedTeamSection = btn.dataset.section;
-    await renderTeamView();
-  });
-});
-
-// Bejelentkezés
-document.getElementById('login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const email = document.getElementById('email').value.trim();
-  const password = document.getElementById('password').value;
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-  if (error) {
-    document.getElementById('login-error').textContent = 'Hibás e-mail vagy jelszó!';
-  } else {
-    await initApp(data.user);
-  }
-});
-
-document.getElementById('logout-btn').addEventListener('click', async () => {
-  await supabaseClient.auth.signOut();
-  setVisualMode(false);
-  location.reload();
-});
-
-// Tab váltás
-document.querySelectorAll('.tab').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    ['summary-section', 'planner-section', 'team-section'].forEach(id => {
-      document.getElementById(id).classList.toggle('hidden', id !== btn.dataset.target);
-    });
-    if (btn.dataset.target === 'summary-section') {
-      await renderWeeklySummary();
-    } else if (btn.dataset.target === 'planner-section') {
-      await renderPlanner6Months();
-    } else if (btn.dataset.target === 'team-section') {
-      await renderTeamView();
-    }
-  });
-});
-
 function detectSection(shiftText) {
   if (!shiftText) return null;
   if (/vip\s*b[üu]f[eé]/i.test(shiftText)) return 'VIP büfé';
@@ -133,58 +89,6 @@ function extractTimeRange(shiftText, sectionName) {
   return cleaned || shiftText.trim();
 }
 
-async function updateLiveSectionMonitor() {
-  const valueEl = document.getElementById('live-section-value');
-  valueEl.className = 'live-value';
-
-  const todayISO = formatDateISO(new Date());
-  const { data: todayShift, error } = await supabaseClient
-    .from('shifts')
-    .select('shift_text')
-    .eq('user_id', currentUser.id)
-    .eq('shift_date', todayISO)
-    .maybeSingle();
-
-  if (error || !todayShift || !todayShift.shift_text) {
-    valueEl.textContent = `NINCS RÖGZÍTVE (${todayISO})`;
-    valueEl.classList.add('is-muted');
-    return;
-  }
-
-  const sec = detectSection(todayShift.shift_text);
-  if (sec === 'VIP büfé') {
-    valueEl.textContent = `VIP BÜFÉ • ${todayShift.shift_text}`;
-    valueEl.classList.add('is-vip');
-  } else if (sec === 'Büfé') {
-    valueEl.textContent = `BÜFÉ • ${todayShift.shift_text}`;
-  } else if (sec === 'Kávézó') {
-    valueEl.textContent = `KÁVÉZÓ • ${todayShift.shift_text}`;
-    valueEl.classList.add('is-cafe');
-  } else if (sec === 'Jegykezelő') {
-    valueEl.textContent = `JEGYKEZELŐ • ${todayShift.shift_text}`;
-  } else {
-    valueEl.textContent = todayShift.shift_text.toUpperCase();
-  }
-}
-
-async function initApp(user) {
-  currentUser = user;
-  const userEmail = (user.email || '').toLowerCase();
-  isAdmin = ADMIN_EMAILS.includes(userEmail);
-
-  setVisualMode(true);
-  document.getElementById('login-view').classList.add('hidden');
-  document.getElementById('app-view').classList.remove('hidden');
-  document.getElementById('deadline-badge').textContent = isAdmin
-    ? 'ADMIN JOGOSULTSÁG • Lezárás: Szombat 23:59'
-    : 'Lezárás: Szombat 23:59';
-
-  await renderWeeklySummary();
-  await updateLiveSectionMonitor();
-  await renderPlanner6Months();
-  await renderTeamView();
-}
-
 function formatShiftBadge(shiftText) {
   if (!shiftText || shiftText === 'Nincs beírva') return `<span style="color: var(--muted)">Nincs beírva</span>`;
   if (shiftText === 'Szabadnap') return `<span style="color: var(--muted)">Szabadnap</span>`;
@@ -203,19 +107,64 @@ function formatShiftBadge(shiftText) {
   return shiftText;
 }
 
-// 1. HETI ÖSSZEGZŐ
+async function updateLiveSectionMonitor() {
+  if (!currentUser) return;
+  const valueEl = document.getElementById('live-section-value');
+  const badgeEl = document.getElementById('today-section-badge');
+  const todayISO = formatDateISO(new Date());
+
+  const { data: todayShift, error } = await supabaseClient
+    .from('shifts')
+    .select('shift_text')
+    .eq('user_id', currentUser.id)
+    .eq('shift_date', todayISO)
+    .maybeSingle();
+
+  let displayText = `NINCS RÖGZÍTVE (${todayISO})`;
+  let extraClass = 'is-muted';
+
+  if (!error && todayShift && todayShift.shift_text) {
+    extraClass = '';
+    const sec = detectSection(todayShift.shift_text);
+    if (sec === 'VIP büfé') {
+      displayText = `VIP BÜFÉ • ${todayShift.shift_text}`;
+      extraClass = 'is-vip';
+    } else if (sec === 'Büfé') {
+      displayText = `BÜFÉ • ${todayShift.shift_text}`;
+    } else if (sec === 'Kávézó') {
+      displayText = `KÁVÉZÓ • ${todayShift.shift_text}`;
+      extraClass = 'is-cafe';
+    } else if (sec === 'Jegykezelő') {
+      displayText = `JEGYKEZELŐ • ${todayShift.shift_text}`;
+    } else {
+      displayText = todayShift.shift_text.toUpperCase();
+    }
+  }
+
+  if (valueEl) {
+    valueEl.className = 'live-value';
+    if (extraClass) valueEl.classList.add(extraClass);
+    valueEl.textContent = displayText;
+  }
+  if (badgeEl) {
+    badgeEl.textContent = `MAI SZEKCIÓ: ${displayText}`;
+  }
+}
+
 async function renderWeeklySummary() {
   if (!currentUser) return;
   const baseMonday = getMonday(new Date());
   baseMonday.setDate(baseMonday.getDate() + selectedWeekOffset * 7);
 
   const sunday = new Date(baseMonday.getFullYear(), baseMonday.getMonth(), baseMonday.getDate() + 6);
-
   const startStr = formatDateISO(baseMonday);
   const endStr = formatDateISO(sunday);
-  document.getElementById('current-week-label').textContent = `${startStr} – ${endStr}`;
 
-  const tbody = document.getElementById('summary-tbody');
+  const weekLabelEl = document.getElementById('current-week-label') || document.getElementById('week-range-label');
+  if (weekLabelEl) weekLabelEl.textContent = `${startStr} – ${endStr}`;
+
+  const tbody = document.getElementById('summary-tbody') || document.getElementById('my-weekly-tbody');
+  if (!tbody) return;
 
   const { data: shifts, error } = await supabaseClient
     .from('shifts')
@@ -251,16 +200,6 @@ async function renderWeeklySummary() {
   tbody.innerHTML = rowsHtml;
 }
 
-document.getElementById('prev-week-btn').addEventListener('click', async () => {
-  selectedWeekOffset--;
-  await renderWeeklySummary();
-});
-document.getElementById('next-week-btn').addEventListener('click', async () => {
-  selectedWeekOffset++;
-  await renderWeeklySummary();
-});
-
-// 2. GÖRDÜLŐ 6 HÓNAPOS TERVEZŐ
 async function renderPlanner6Months() {
   if (!currentUser) return;
 
@@ -284,7 +223,8 @@ async function renderPlanner6Months() {
     shiftMap[s.shift_date] = s.shift_text;
   });
 
-  const list = document.getElementById('planner-list');
+  const list = document.getElementById('planner-list') || document.getElementById('planner-container');
+  if (!list) return;
   list.innerHTML = '';
 
   for (let mOffset = 0; mOffset < 6; mOffset++) {
@@ -374,13 +314,12 @@ async function renderPlanner6Months() {
   }
 }
 
-// 3. CSAPAT EHETI BEOSZTÁSA (KOMPAKT SZEKCIÓ TÁBLÁZAT + ADMIN ÁTTEKINTÉS)
 async function renderTeamView() {
   if (!currentUser) return;
 
   const titleEl = document.getElementById('team-section-title');
   const labelText = selectedTeamSection === 'Büfé' ? 'Sima büfé' : selectedTeamSection;
-  titleEl.textContent = `${labelText} – Heti táblázat`;
+  if (titleEl) titleEl.textContent = `${labelText} – Heti táblázat`;
 
   const baseMonday = getMonday(new Date());
   baseMonday.setDate(baseMonday.getDate() + teamWeekOffset * 7);
@@ -388,15 +327,20 @@ async function renderTeamView() {
 
   const startISO = formatDateISO(baseMonday);
   const endISO = formatDateISO(sunday);
-  document.getElementById('team-week-label').textContent = `${formatDateColon(baseMonday)} – ${formatDateColon(sunday)}`;
+
+  const teamWeekLabelEl = document.getElementById('team-week-label');
+  if (teamWeekLabelEl) {
+    teamWeekLabelEl.textContent = `${formatDateColon(baseMonday)} – ${formatDateColon(sunday)}`;
+  }
 
   const teamSectionEl = document.getElementById('team-section');
   const tbody = document.getElementById('team-tbody');
-  if (tbody && tbody.parentElement) {
+  if (!tbody) return;
+
+  if (tbody.parentElement) {
     tbody.parentElement.classList.add('compact');
   }
 
-  // 1. Shifts lekérése join nélkül (hogy FK hiányában se akadjon el)
   const { data: shiftsData, error: shiftsError } = await supabaseClient
     .from('shifts')
     .select('user_id, shift_date, shift_text')
@@ -407,7 +351,6 @@ async function renderTeamView() {
     console.error('Csapat műszak lekérési hiba:', shiftsError);
   }
 
-  // 2. Profilok lekérése külön (ha sikeres, név/e-mail is megy hozzá)
   const profileMap = {};
   const userIds = [...new Set((shiftsData || []).map(s => s.user_id).filter(Boolean))];
   if (userIds.length > 0) {
@@ -423,7 +366,6 @@ async function renderTeamView() {
     }
   }
 
-  // Szekciónkénti heti darabszám admin statisztikához
   const sectionCounts = { 'Büfé': 0, 'VIP büfé': 0, 'Jegykezelő': 0, 'Kávézó': 0 };
   const dayEntriesMap = {};
 
@@ -433,7 +375,6 @@ async function renderTeamView() {
     if (!rowSec) return;
 
     sectionCounts[rowSec] = (sectionCounts[rowSec] || 0) + 1;
-
     if (rowSec !== selectedTeamSection) return;
 
     const personName =
@@ -497,29 +438,215 @@ async function renderTeamView() {
 
   tbody.innerHTML = rowsHtml;
 }
-// ============================================================================
-// REGISZTRÁCIÓ, BELÉPÉS, ADMIN E-MAIL KÜLDÉS (AZ APP.JS VÉGÉRE ILLESZTVE)
-// ============================================================================
 
-document.addEventListener('DOMContentLoaded', () => {
-  const registerBtn = document.getElementById('register-btn');
-  const loginBtn = document.getElementById('login-btn');
-  const logoutBtn = document.getElementById('logout-btn');
+async function initApp(user) {
+  if (!user) {
+    currentUser = null;
+    isAdmin = false;
+    showAppShell(false);
+    return;
+  }
+
+  currentUser = user;
+  const userEmail = (user.email || '').toLowerCase();
+  let dbRole = null;
+
+  try {
+    const { data: profile } = await supabaseClient
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+    dbRole = profile ? profile.role : null;
+  } catch (err) {
+    console.warn('Profil role lekérdezés sikertelen:', err);
+  }
+
+  isAdmin = ADMIN_EMAILS.includes(userEmail) || dbRole === 'admin';
+
+  showAppShell(true);
+
+  const deadlineBadge = document.getElementById('deadline-badge');
+  if (deadlineBadge) {
+    deadlineBadge.textContent = isAdmin
+      ? 'ADMIN JOGOSULTSÁG • Lezárás: Szombat 23:59'
+      : 'Lezárás: Szombat 23:59';
+  }
+
+  const roleBadge = document.getElementById('role-badge');
+  if (roleBadge) {
+    roleBadge.textContent = isAdmin ? 'ADMIN' : 'STÁB TAG';
+  }
+
+  const userEmailDisplay = document.getElementById('user-email-display');
+  if (userEmailDisplay) {
+    userEmailDisplay.textContent = user.email || '';
+  }
+
   const sendEmailsBtn = document.getElementById('send-weekly-emails-btn');
+  if (sendEmailsBtn && isAdmin) {
+    sendEmailsBtn.classList.remove('hidden');
+  }
 
-  // Regisztráció új felhasználónak
+  await renderWeeklySummary();
+  await updateLiveSectionMonitor();
+  await renderPlanner6Months();
+  await renderTeamView();
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  // Szekció választó gombok (.zone-btn és .sec-btn támogatással)
+  document.querySelectorAll('.zone-btn, .sec-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.zone-btn, .sec-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeZone = btn.dataset.zone || btn.dataset.section || 'Büfé';
+    });
+  });
+
+  // Csapat fülön szekció-táblázat választók (.team-tab-btn és .team-sec-btn)
+  document.querySelectorAll('.team-tab-btn, .team-sec-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      document.querySelectorAll('.team-tab-btn, .team-sec-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedTeamSection = btn.dataset.section || btn.dataset.teamSection || 'Büfé';
+      await renderTeamView();
+    });
+  });
+
+  // Fő tab váltás (.tab és .tab-btn)
+  document.querySelectorAll('.tab, .tab-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      document.querySelectorAll('.tab, .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const targetId =
+        btn.dataset.target ||
+        (btn.dataset.tab === 'weekly'
+          ? 'tab-weekly'
+          : btn.dataset.tab === 'planner'
+          ? 'tab-planner'
+          : 'team-section');
+
+      ['summary-section', 'planner-section', 'team-section', 'tab-weekly', 'tab-planner'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', id !== targetId);
+      });
+
+      if (targetId === 'summary-section' || targetId === 'tab-weekly') {
+        await renderWeeklySummary();
+      } else if (targetId === 'planner-section' || targetId === 'tab-planner') {
+        await renderPlanner6Months();
+      } else if (targetId === 'team-section') {
+        await renderTeamView();
+      }
+    });
+  });
+
+  // Hét léptetés (saját + csapat)
+  const prevWeekBtn = document.getElementById('prev-week-btn');
+  const nextWeekBtn = document.getElementById('next-week-btn');
+  const teamPrevWeekBtn = document.getElementById('team-prev-week-btn');
+  const teamNextWeekBtn = document.getElementById('team-next-week-btn');
+
+  if (prevWeekBtn) {
+    prevWeekBtn.addEventListener('click', async () => {
+      selectedWeekOffset--;
+      await renderWeeklySummary();
+    });
+  }
+  if (nextWeekBtn) {
+    nextWeekBtn.addEventListener('click', async () => {
+      selectedWeekOffset++;
+      await renderWeeklySummary();
+    });
+  }
+  if (teamPrevWeekBtn) {
+    teamPrevWeekBtn.addEventListener('click', async () => {
+      teamWeekOffset--;
+      await renderTeamView();
+    });
+  }
+  if (teamNextWeekBtn) {
+    teamNextWeekBtn.addEventListener('click', async () => {
+      teamWeekOffset++;
+      await renderTeamView();
+    });
+  }
+
+  // Belépés űrlap (#login-form)
+  const loginForm = document.getElementById('login-form');
+  if (loginForm) {
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = (document.getElementById('email')?.value || '').trim();
+      const password = document.getElementById('password')?.value || '';
+      const errEl = document.getElementById('login-error');
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        if (errEl) errEl.textContent = 'Hibás e-mail vagy jelszó!';
+        else alert('Hibás e-mail vagy jelszó: ' + error.message);
+      } else {
+        if (errEl) errEl.textContent = '';
+        await initApp(data.user);
+      }
+    });
+  }
+
+  // Belépés gomb (#login-btn)
+  const loginBtn = document.getElementById('login-btn');
+  if (loginBtn) {
+    loginBtn.addEventListener('click', async () => {
+      const email = (
+        document.getElementById('email-input')?.value ||
+        document.getElementById('email')?.value ||
+        ''
+      ).trim();
+      const password =
+        document.getElementById('password-input')?.value ??
+        document.getElementById('password')?.value ??
+        '';
+
+      if (!email || !password) {
+        alert('Add meg az email címedet és a jelszavadat!');
+        return;
+      }
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'BELÉPÉS...';
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'BELÉPÉS';
+
+      if (error) {
+        alert('Sikertelen belépés: ' + error.message);
+        return;
+      }
+
+      await initApp(data.user);
+    });
+  }
+
+  // Regisztráció gomb (#register-btn)
+  const registerBtn = document.getElementById('register-btn');
   if (registerBtn) {
     registerBtn.addEventListener('click', async () => {
-      const fullNameEl = document.getElementById('reg-fullname');
-      const emailEl = document.getElementById('email-input');
-      const passwordEl = document.getElementById('password-input');
-
-      const fullName = fullNameEl ? fullNameEl.value.trim() : '';
-      const email = emailEl ? emailEl.value.trim() : '';
-      const password = passwordEl ? passwordEl.value : '';
+      const fullName = (document.getElementById('reg-fullname')?.value || '').trim();
+      const email = (
+        document.getElementById('email-input')?.value ||
+        document.getElementById('email')?.value ||
+        ''
+      ).trim();
+      const password =
+        document.getElementById('password-input')?.value ??
+        document.getElementById('password')?.value ??
+        '';
 
       if (!fullName || !email || !password) {
-        alert('Kérlek töltsd ki a teljes nevet, az e-mail címet és a jelszót is!');
+        alert('Kérlek töltsd ki a teljes nevet, az email címet és a jelszót is!');
         return;
       }
 
@@ -529,7 +656,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       registerBtn.disabled = true;
-      registerBtn.textContent = 'Regisztráció...';
+      registerBtn.textContent = 'REGISZTRÁCIÓ...';
 
       const { data, error } = await supabaseClient.auth.signUp({
         email,
@@ -540,133 +667,87 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       registerBtn.disabled = false;
-      registerBtn.textContent = 'Regisztráció';
+      registerBtn.textContent = 'REGISZTRÁCIÓ';
 
       if (error) {
         alert('Regisztrációs hiba: ' + error.message);
         return;
       }
 
-      // Ha van aktív session (mert ki van kapcsolva az e-mail megerősítés), frissítünk
-      if (data?.session) {
+      if (data?.session && data?.user) {
         alert('Sikeres regisztráció! Beléptél a rendszerbe.');
-        location.reload();
+        await initApp(data.user);
       } else {
-        alert('Sikeres regisztráció! Ellenőrizd az e-mail fiókodat a megerősítéshez, majd lépj be.');
+        alert('Sikeres regisztráció! Ellenőrizd az email fiókodat a megerősítéshez, majd lépj be.');
       }
     });
   }
 
-  // Belépés
-  if (loginBtn) {
-    loginBtn.addEventListener('click', async () => {
-      const email = document.getElementById('email-input')?.value.trim() || '';
-      const password = document.getElementById('password-input')?.value || '';
-
-      if (!email || !password) {
-        alert('Add meg az e-mail címedet és a jelszavadat!');
-        return;
-      }
-
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) {
-        alert('Sikertelen belépés: ' + error.message);
-        return;
-      }
-      location.reload();
-    });
-  }
-
-  // Kilépés
+  // Kilépés gomb (#logout-btn)
+  const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await supabaseClient.auth.signOut();
-      location.reload();
+      currentUser = null;
+      isAdmin = false;
+      showAppShell(false);
     });
   }
 
-// Admin e-mail küldő gomb megjelenítése és kezelése (role === 'admin' alapján)
-(async function initAdminEmailButton() {
-  if (!sendEmailsBtn || typeof supabaseClient === 'undefined') {
-    return;
-  }
+  // Admin heti e-mail küldő gomb (#send-weekly-emails-btn)
+  const sendEmailsBtn = document.getElementById('send-weekly-emails-btn');
+  if (sendEmailsBtn) {
+    sendEmailsBtn.addEventListener('click', async () => {
+      const baseMonday = getMonday(new Date());
+      baseMonday.setDate(baseMonday.getDate() + teamWeekOffset * 7);
+      const sunday = new Date(
+        baseMonday.getFullYear(),
+        baseMonday.getMonth(),
+        baseMonday.getDate() + 6
+      );
 
-  const authResult = await supabaseClient.auth.getUser();
-  const user = authResult && authResult.data ? authResult.data.user : null;
-  if (!user) {
-    return;
-  }
+      const startISO = formatDateISO(baseMonday);
+      const endISO = formatDateISO(sunday);
 
-  const profileResult = await supabaseClient
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .maybeSingle();
+      const confirmed = confirm(
+        `Biztosan kiküldöd a ${startISO} – ${endISO} hét beosztását emailben a beosztott kollégáknak?`
+      );
+      if (!confirmed) return;
 
-  const profile = profileResult ? profileResult.data : null;
-  const isUserAdmin =
-    (profile && profile.role === 'admin') ||
-    (typeof isAdmin !== 'undefined' && Boolean(isAdmin));
+      sendEmailsBtn.disabled = true;
+      sendEmailsBtn.textContent = 'Küldés folyamatban...';
 
-  if (isUserAdmin) {
-    sendEmailsBtn.classList.remove('hidden');
-  }
+      const { data, error } = await supabaseClient.functions.invoke('send-schedule-emails', {
+        body: { startDate: startISO, endDate: endISO }
+      });
 
-  sendEmailsBtn.addEventListener('click', async () => {
-    const baseMonday = typeof getMonday === 'function' ? getMonday(new Date()) : new Date();
-    const offset = typeof teamWeekOffset !== 'undefined' ? teamWeekOffset : 0;
-    baseMonday.setDate(baseMonday.getDate() + offset * 7);
+      sendEmailsBtn.disabled = false;
+      sendEmailsBtn.textContent = 'E-mail küldés a csapatnak';
 
-    const sunday = new Date(
-      baseMonday.getFullYear(),
-      baseMonday.getMonth(),
-      baseMonday.getDate() + 6
-    );
+      if (error) {
+        alert('Hiba az emailek küldésekor: ' + error.message);
+        return;
+      }
 
-    const startISO =
-      typeof formatDateISO === 'function'
-        ? formatDateISO(baseMonday)
-        : baseMonday.toISOString().slice(0, 10);
-
-    const endISO =
-      typeof formatDateISO === 'function'
-        ? formatDateISO(sunday)
-        : sunday.toISOString().slice(0, 10);
-
-    const confirmed = confirm(
-      'Biztosan kiküldöd a ' +
-        startISO +
-        ' – ' +
-        endISO +
-        ' hét beosztását e-mailben a beosztott kollégáknak?'
-    );
-    if (!confirmed) {
-      return;
-    }
-
-    sendEmailsBtn.disabled = true;
-    sendEmailsBtn.textContent = 'Küldés folyamatban...';
-
-    const invokeResult = await supabaseClient.functions.invoke('send-schedule-emails', {
-      body: { startDate: startISO, endDate: endISO }
+      const sentCount = data && typeof data.sentCount === 'number' ? data.sentCount : 0;
+      alert(`Kész! Email kiküldve ${sentCount} kollégának (${startISO} – ${endISO}).`);
     });
+  }
 
-    sendEmailsBtn.disabled = false;
-    sendEmailsBtn.textContent = 'E-mail küldés a csapatnak';
+  // Meglévő session betöltése oldalfrissítéskor
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  if (sessionData?.session?.user) {
+    await initApp(sessionData.session.user);
+  } else {
+    showAppShell(false);
+  }
 
-    if (invokeResult.error) {
-      alert('Hiba az e-mailek küldésekor: ' + invokeResult.error.message);
-      return;
+  // Auth állapot figyelése
+  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+    if (session?.user) {
+      await initApp(session.user);
+    } else {
+      showAppShell(false);
     }
-
-    const sentCount =
-      invokeResult.data && typeof invokeResult.data.sentCount === 'number'
-        ? invokeResult.data.sentCount
-        : 0;
-
-    alert(
-      'Kész! E-mail kiküldve ' + sentCount + ' kollégának (' + startISO + ' – ' + endISO + ').'
-    );
   });
-})();
 });
