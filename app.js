@@ -497,3 +497,176 @@ async function renderTeamView() {
 
   tbody.innerHTML = rowsHtml;
 }
+// ============================================================================
+// REGISZTRÁCIÓ, BELÉPÉS, ADMIN E-MAIL KÜLDÉS (AZ APP.JS VÉGÉRE ILLESZTVE)
+// ============================================================================
+
+document.addEventListener('DOMContentLoaded', () => {
+  const registerBtn = document.getElementById('register-btn');
+  const loginBtn = document.getElementById('login-btn');
+  const logoutBtn = document.getElementById('logout-btn');
+  const sendEmailsBtn = document.getElementById('send-weekly-emails-btn');
+
+  // Regisztráció új felhasználónak
+  if (registerBtn) {
+    registerBtn.addEventListener('click', async () => {
+      const fullNameEl = document.getElementById('reg-fullname');
+      const emailEl = document.getElementById('email-input');
+      const passwordEl = document.getElementById('password-input');
+
+      const fullName = fullNameEl ? fullNameEl.value.trim() : '';
+      const email = emailEl ? emailEl.value.trim() : '';
+      const password = passwordEl ? passwordEl.value : '';
+
+      if (!fullName || !email || !password) {
+        alert('Kérlek töltsd ki a teljes nevet, az e-mail címet és a jelszót is!');
+        return;
+      }
+
+      if (password.length < 6) {
+        alert('A jelszónak legalább 6 karakter hosszúnak kell lennie!');
+        return;
+      }
+
+      registerBtn.disabled = true;
+      registerBtn.textContent = 'Regisztráció...';
+
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: fullName }
+        }
+      });
+
+      registerBtn.disabled = false;
+      registerBtn.textContent = 'Regisztráció';
+
+      if (error) {
+        alert('Regisztrációs hiba: ' + error.message);
+        return;
+      }
+
+      // Ha van aktív session (mert ki van kapcsolva az e-mail megerősítés), frissítünk
+      if (data?.session) {
+        alert('Sikeres regisztráció! Beléptél a rendszerbe.');
+        location.reload();
+      } else {
+        alert('Sikeres regisztráció! Ellenőrizd az e-mail fiókodat a megerősítéshez, majd lépj be.');
+      }
+    });
+  }
+
+  // Belépés
+  if (loginBtn) {
+    loginBtn.addEventListener('click', async () => {
+      const email = document.getElementById('email-input')?.value.trim() || '';
+      const password = document.getElementById('password-input')?.value || '';
+
+      if (!email || !password) {
+        alert('Add meg az e-mail címedet és a jelszavadat!');
+        return;
+      }
+
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        alert('Sikertelen belépés: ' + error.message);
+        return;
+      }
+      location.reload();
+    });
+  }
+
+  // Kilépés
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await supabaseClient.auth.signOut();
+      location.reload();
+    });
+  }
+
+// Admin e-mail küldő gomb megjelenítése és kezelése (role === 'admin' alapján)
+(async function initAdminEmailButton() {
+  if (!sendEmailsBtn || typeof supabaseClient === 'undefined') {
+    return;
+  }
+
+  const authResult = await supabaseClient.auth.getUser();
+  const user = authResult && authResult.data ? authResult.data.user : null;
+  if (!user) {
+    return;
+  }
+
+  const profileResult = await supabaseClient
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const profile = profileResult ? profileResult.data : null;
+  const isUserAdmin =
+    (profile && profile.role === 'admin') ||
+    (typeof isAdmin !== 'undefined' && Boolean(isAdmin));
+
+  if (isUserAdmin) {
+    sendEmailsBtn.classList.remove('hidden');
+  }
+
+  sendEmailsBtn.addEventListener('click', async () => {
+    const baseMonday = typeof getMonday === 'function' ? getMonday(new Date()) : new Date();
+    const offset = typeof teamWeekOffset !== 'undefined' ? teamWeekOffset : 0;
+    baseMonday.setDate(baseMonday.getDate() + offset * 7);
+
+    const sunday = new Date(
+      baseMonday.getFullYear(),
+      baseMonday.getMonth(),
+      baseMonday.getDate() + 6
+    );
+
+    const startISO =
+      typeof formatDateISO === 'function'
+        ? formatDateISO(baseMonday)
+        : baseMonday.toISOString().slice(0, 10);
+
+    const endISO =
+      typeof formatDateISO === 'function'
+        ? formatDateISO(sunday)
+        : sunday.toISOString().slice(0, 10);
+
+    const confirmed = confirm(
+      'Biztosan kiküldöd a ' +
+        startISO +
+        ' – ' +
+        endISO +
+        ' hét beosztását e-mailben a beosztott kollégáknak?'
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    sendEmailsBtn.disabled = true;
+    sendEmailsBtn.textContent = 'Küldés folyamatban...';
+
+    const invokeResult = await supabaseClient.functions.invoke('send-schedule-emails', {
+      body: { startDate: startISO, endDate: endISO }
+    });
+
+    sendEmailsBtn.disabled = false;
+    sendEmailsBtn.textContent = 'E-mail küldés a csapatnak';
+
+    if (invokeResult.error) {
+      alert('Hiba az e-mailek küldésekor: ' + invokeResult.error.message);
+      return;
+    }
+
+    const sentCount =
+      invokeResult.data && typeof invokeResult.data.sentCount === 'number'
+        ? invokeResult.data.sentCount
+        : 0;
+
+    alert(
+      'Kész! E-mail kiküldve ' + sentCount + ' kollégának (' + startISO + ' – ' + endISO + ').'
+    );
+  });
+})();
+});
