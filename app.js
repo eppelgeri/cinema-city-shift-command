@@ -10,12 +10,44 @@ const ADMIN_EMAILS = [
 const NAPOK_HETFO_KEZDES = ['Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat', 'Vasárnap'];
 const SZEKCIOK = ['VIP büfé', 'Büfé', 'Jegykezelő', 'Kávézó'];
 
+const ROLE_TO_SECTION_LABEL = {
+  bufe: 'Büfé',
+  vip_bufe: 'VIP büfé',
+  kavezo: 'Kávézó',
+  jegykezelo: 'Jegykezelő'
+};
+
+const ROLE_DISPLAY_LABELS = {
+  admin: 'ADMIN',
+  bufe: 'BÜFÉ',
+  vip_bufe: 'VIP BÜFÉ',
+  kavezo: 'KÁVÉZÓ',
+  jegykezelo: 'JEGYKEZELŐ'
+};
+
 let currentUser = null;
 let isAdmin = false;
+let currentProfileRole = 'bufe';
 let selectedWeekOffset = 0;
 let teamWeekOffset = 0;
 let activeZone = 'Büfé';
 let selectedTeamSection = 'Büfé';
+
+function applySectionSelectionUI(sectionLabel) {
+  if (!sectionLabel) return;
+  activeZone = sectionLabel;
+  selectedTeamSection = sectionLabel;
+
+  document.querySelectorAll('.zone-btn, .sec-btn').forEach(btn => {
+    const btnSec = btn.dataset.zone || btn.dataset.section;
+    btn.classList.toggle('active', btnSec === sectionLabel);
+  });
+
+  document.querySelectorAll('.team-tab-btn, .team-sec-btn').forEach(btn => {
+    const btnSec = btn.dataset.section || btn.dataset.teamSection;
+    btn.classList.toggle('active', btnSec === sectionLabel);
+  });
+}
 
 function setVisualMode(isLoggedIn) {
   document.body.classList.toggle('mode-app', isLoggedIn);
@@ -443,6 +475,7 @@ async function initApp(user) {
   if (!user) {
     currentUser = null;
     isAdmin = false;
+    currentProfileRole = 'bufe';
     showAppShell(false);
     return;
   }
@@ -454,28 +487,35 @@ async function initApp(user) {
   try {
     const { data: profile } = await supabaseClient
       .from('profiles')
-      .select('role')
+      .select('role, full_name')
       .eq('id', user.id)
       .maybeSingle();
-    dbRole = profile ? profile.role : null;
+    dbRole = profile && profile.role ? String(profile.role).toLowerCase() : null;
   } catch (err) {
     console.warn('Profil role lekérdezés sikertelen:', err);
   }
 
   isAdmin = ADMIN_EMAILS.includes(userEmail) || dbRole === 'admin';
+  currentProfileRole = isAdmin ? 'admin' : (dbRole && ROLE_TO_SECTION_LABEL[dbRole] ? dbRole : 'bufe');
+
+  if (!isAdmin && dbRole && ROLE_TO_SECTION_LABEL[dbRole]) {
+    applySectionSelectionUI(ROLE_TO_SECTION_LABEL[dbRole]);
+  }
 
   showAppShell(true);
+
+  const roleLabel = ROLE_DISPLAY_LABELS[currentProfileRole] || currentProfileRole.toUpperCase();
 
   const deadlineBadge = document.getElementById('deadline-badge');
   if (deadlineBadge) {
     deadlineBadge.textContent = isAdmin
       ? 'ADMIN JOGOSULTSÁG • Lezárás: Szombat 23:59'
-      : 'Lezárás: Szombat 23:59';
+      : `${roleLabel} • Lezárás: Szombat 23:59`;
   }
 
   const roleBadge = document.getElementById('role-badge');
   if (roleBadge) {
-    roleBadge.textContent = isAdmin ? 'ADMIN' : 'STÁB TAG';
+    roleBadge.textContent = roleLabel;
   }
 
   const userEmailDisplay = document.getElementById('user-email-display');
@@ -635,6 +675,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (registerBtn) {
     registerBtn.addEventListener('click', async () => {
       const fullName = (document.getElementById('reg-fullname')?.value || '').trim();
+      const selectedRole = (document.getElementById('reg-role')?.value || 'bufe').trim().toLowerCase();
       const email = (
         document.getElementById('email-input')?.value ||
         document.getElementById('email')?.value ||
@@ -662,7 +703,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         email,
         password,
         options: {
-          data: { full_name: fullName }
+          data: {
+            full_name: fullName,
+            role: selectedRole
+          }
         }
       });
 
@@ -690,6 +734,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await supabaseClient.auth.signOut();
       currentUser = null;
       isAdmin = false;
+      currentProfileRole = 'bufe';
       showAppShell(false);
     });
   }
