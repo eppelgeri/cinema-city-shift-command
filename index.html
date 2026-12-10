@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CINEMA CITY ARÉNA // SHIFT COMMAND</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="mode-login">
+
+  <!-- HIGH-TECH MOZI HÁTTÉRRÉTEGEK -->
+  <div class="cinema-bg" aria-hidden="true">
+    <div class="bg-photo bg-photo-login"></div>
+    <div class="bg-photo bg-photo-app"></div>
+    <div class="projector-beam beam-left"></div>
+    <div class="projector-beam beam-right"></div>
+    <div class="tech-grid"></div>
+    <div class="scanline-overlay"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <!-- BEJELENTKEZÉS -->
+  <div id="login-view" class="container card tech-card">
+    <div class="brand-header">
+      <div class="brand-mark">
+        <img src="cinema_city_logo.jpg" alt="Cinema City logó" class="brand-logo-img">
+        <span>// ARÉNA TERMINÁL</span>
+      </div>
+      <span class="sys-tag">SYS.ONLINE</span>
+    </div>
+    <h1>SHIFT COMMAND</h1>
+    <p class="subtitle">Belső műszakvezérlő és 6 hónapos előjegyzési rendszer</p>
+    <form id="login-form">
+      <label class="input-label" for="email">OPERÁTOR AZONOSÍTÓ (E-MAIL)</label>
+      <input type="email" id="email" placeholder="nev@cinemacity.hu" required>
+
+      <label class="input-label" for="password">BELÉPÉSI KULCS (JELSZÓ)</label>
+      <input type="password" id="password" placeholder="••••••••••••" required>
+
+      <button type="submit" class="btn-primary">TERMINÁL MEGNYITÁSA →</button>
+    </form>
+    <p id="login-error" class="error"></p>
+  </div>
+
+  <!-- FŐALKALMAZÁS -->
+  <div id="app-view" class="container hidden">
+    <header class="topbar card tech-card">
+      <div class="topbar-left">
+        <div class="brand-mark small">
+          <img src="cinema_city_logo.jpg" alt="Cinema City logó" class="brand-logo-img small-logo">
+          <span>// SZEKCIÓ FIGYELŐ</span>
+        </div>
+        <div id="live-section-banner" class="live-section-box">
+          <span class="live-label">MAI SZEKCIÓ:</span>
+          <strong id="live-section-value" class="live-value">ELLENŐRZÉS...</strong>
+        </div>
+        <span id="deadline-badge" class="badge"></span>
+      </div>
+      <button type="button" id="logout-btn" class="btn-secondary">KILÉPÉS</button>
+    </header>
+
+    <!-- KATTINTHATÓ SZEKCIÓ VÁLASZTÓ MENÜ FELÜL -->
+    <div class="zone-bar card tech-card">
+      <div class="zone-bar-header">
+        <span class="zone-kicker">AKTÍV TERÜLET / SZEKCIÓ</span>
+        <span class="zone-hint">Kattints ki hova tartozol:</span>
+      </div>
+      <div id="zone-selector" class="zone-buttons">
+        <button type="button" class="zone-btn active" data-zone="Büfé">🍿 Büfé</button>
+        <button type="button" class="zone-btn" data-zone="VIP büfé">🥂 VIP büfé</button>
+        <button type="button" class="zone-btn" data-zone="Jegykezelő">🎟️ Jegykezelő</button>
+        <button type="button" class="zone-btn" data-zone="Kávézó">☕ Kávézó</button>
+      </div>
+    </div>
+
+    <!-- MENÜ -->
+    <nav class="tabs">
+      <button type="button" class="tab active" data-target="summary-section">
+        <span class="tab-code">01</span> HETI ÖSSZEGZŐM
+      </button>
+      <button type="button" class="tab" data-target="planner-section">
+        <span class="tab-code">02</span> 6 HÓNAPOS TERVEZŐ
+      </button>
+      <button type="button" class="tab" data-target="team-section">
+        <span class="tab-code">03</span> CSAPAT EHETI
+      </button>
+    </nav>
+
+    <!-- 1. HETI ÖSSZEGZŐ (3 OSZLOPOS TÁBLÁZAT) -->
+    <section id="summary-section" class="card tech-card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">SAJÁT MŰSZAKMÁTRIX</span>
+          <h3>Heti beosztásom</h3>
+        </div>
+        <div class="week-nav">
+          <button type="button" id="prev-week-btn">◀ ELŐZŐ</button>
+          <span id="current-week-label"></span>
+          <button type="button" id="next-week-btn">KÖVETKEZŐ ▶</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="schedule-table">
+          <thead>
+            <tr>
+              <th>Nap</th>
+              <th>Dátum</th>
+              <th>Beosztás</th>
+            </tr>
+          </thead>
+          <tbody id="summary-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. GÖRDÜLŐ 6 HÓNAPOS TERVEZŐ -->
+    <section id="planner-section" class="card tech-card hidden">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">GÖRDÜLŐ IDŐABLAK // +6 HÓ</span>
+          <h3>Beosztás leadása (Mettől - Meddig)</h3>
+        </div>
+      </div>
+      <p class="info-text">
+        Írd be a sorba, mikor tudsz menni (pl. <strong>14:00 - 22:30</strong>), a fent kiválasztott szekció (<strong>Büfé</strong>, <strong>VIP büfé</strong>, <strong>Jegykezelő</strong>, <strong>Kávézó</strong>) automatikusan társul hozzá mentéskor, majd nyomd meg a <strong>Mentés</strong> gombot.
+      </p>
+      <div id="planner-list" class="planner-grid"></div>
+    </section>
+
+    <!-- 3. CSAPAT ÖSSZESÍTŐ (KATTINTHATÓ SZEKCIÓ TÁBLÁZATOK) -->
+    <section id="team-section" class="card tech-card hidden">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">ARÉNA STÁB // SZEKCIÓ TÁBLÁZATOK</span>
+          <h3 id="team-section-title">Sima büfé – Heti táblázat</h3>
+        </div>
+        <div class="week-nav">
+          <button type="button" id="team-prev-week-btn">◀ ELŐZŐ</button>
+          <span id="team-week-label"></span>
+          <button type="button" id="team-next-week-btn">KÖVETKEZŐ ▶</button>
+        </div>
+      </div>
+
+      <div id="team-table-tabs" class="team-table-selector">
+        <button type="button" class="team-tab-btn active" data-section="Büfé">🍿 Sima büfé</button>
+        <button type="button" class="team-tab-btn" data-section="VIP büfé">🥂 VIP büfé</button>
+        <button type="button" class="team-tab-btn" data-section="Jegykezelő">🎟️ Jegykezelő</button>
+        <button type="button" class="team-tab-btn" data-section="Kávézó">☕ Kávézó</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="schedule-table">
+          <thead>
+            <tr>
+              <th>Nap</th>
+              <th>Dátum</th>
+              <th>Mettől - Meddig (Név)</th>
+            </tr>
+          </thead>
+          <tbody id="team-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

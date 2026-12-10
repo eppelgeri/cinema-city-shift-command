@@ -1,0 +1,754 @@
+:root {
+  --bg-void: #05070d;
+  --bg-elevated: rgba(10, 15, 28, 0.78);
+  --bg-input: rgba(5, 8, 16, 0.88);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --gold: #ffb800;
+  --gold-glow: rgba(255, 184, 0, 0.35);
+  --cinema-red: #e11d48;
+  --cyan-hud: #38bdf8;
+  --border: rgba(148, 163, 184, 0.18);
+  --border-active: rgba(255, 184, 0, 0.7);
+  --danger: #fb7185;
+  --success: #10b981;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: var(--bg-void);
+  color: var(--text);
+  margin: 0;
+  padding: 20px 16px 48px;
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* HIGH-TECH MOZI HÁTTÉRRÉTEGEK + KÉPEK */
+.cinema-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background: #05070d;
+}
+
+.bg-photo {
+  position: absolute;
+  inset: -16px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(3px) saturate(1.15) contrast(1.08) brightness(0.32);
+  transform: scale(1.03);
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+
+.bg-photo-login {
+  background-image: url("arena_plaza_outside.jpg");
+  opacity: 1;
+}
+
+.bg-photo-app {
+  background-image: url("inside_theatre.jpg");
+  opacity: 0;
+}
+
+body.mode-app .bg-photo-login {
+  opacity: 0;
+}
+
+body.mode-app .bg-photo-app {
+  opacity: 1;
+}
+
+.tech-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 184, 0, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 35%, black 30%, transparent 86%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 35%, black 30%, transparent 86%);
+}
+
+.scanline-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 3px,
+    rgba(0, 0, 0, 0.18) 4px
+  );
+}
+
+.projector-beam {
+  position: absolute;
+  top: -22%;
+  width: 50vw;
+  height: 95vh;
+  filter: blur(58px);
+  opacity: 0.22;
+  pointer-events: none;
+  animation: beamPulse 9s ease-in-out infinite alternate;
+}
+
+.beam-left {
+  left: -10%;
+  transform: rotate(22deg);
+  background: linear-gradient(180deg, rgba(255, 184, 0, 0.55), rgba(56, 189, 248, 0.08) 65%, transparent);
+}
+
+.beam-right {
+  right: -10%;
+  transform: rotate(-22deg);
+  background: linear-gradient(180deg, rgba(225, 29, 72, 0.45), rgba(255, 184, 0, 0.12) 65%, transparent);
+  animation-delay: -4.5s;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(5, 7, 13, 0.15) 0%, rgba(5, 7, 13, 0.82) 100%);
+}
+
+@keyframes beamPulse {
+  0% { opacity: 0.15; }
+  100% { opacity: 0.28; }
+}
+
+.container {
+  max-width: 860px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* KÁRTYÁK ÉS HUD KERETEK */
+.card {
+  background: var(--bg-elevated);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  position: relative;
+}
+
+.tech-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), var(--cinema-red), var(--cyan-hud), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+#login-view {
+  max-width: 460px;
+  margin-top: 6vh;
+}
+
+.brand-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+
+.brand-mark.small {
+  margin-bottom: 6px;
+}
+
+.brand-logo-img {
+  height: 28px;
+  width: auto;
+  border-radius: 6px;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+  filter: drop-shadow(0 0 8px rgba(255, 184, 0, 0.25));
+}
+
+.brand-logo-img.small-logo {
+  height: 22px;
+}
+
+.sys-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--cyan-hud);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.08);
+  padding: 3px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.08em;
+}
+
+.section-kicker {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan-hud);
+  margin-bottom: 4px;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #ffffff 0%, var(--gold) 65%, #ffd166 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+h2, h3 {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.subtitle, .info-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.input-label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+input, button {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 0.95rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+input {
+  background: var(--bg-input);
+  color: var(--text);
+  width: 100%;
+  margin-bottom: 14px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(255, 184, 0, 0.16);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--gold) 0%, #f59e0b 100%);
+  color: #07090f;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  box-shadow: 0 6px 24px var(--gold-glow);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(255, 184, 0, 0.45);
+}
+
+.btn-secondary {
+  background: rgba(225, 29, 72, 0.12);
+  border-color: rgba(225, 29, 72, 0.35);
+  color: #fda4af;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: rgba(225, 29, 72, 0.24);
+  border-color: var(--cinema-red);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.live-section-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(5, 8, 16, 0.78);
+  border: 1px solid rgba(255, 184, 0, 0.35);
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.live-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.live-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+.live-value.is-vip {
+  color: #fda4af;
+}
+
+.live-value.is-cafe {
+  color: var(--cyan-hud);
+}
+
+.live-value.is-muted {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  margin-top: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  background: rgba(255, 184, 0, 0.12);
+  border: 1px solid rgba(255, 184, 0, 0.35);
+  color: var(--gold);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+}
+
+/* KATTINTHATÓ FELSŐ SZEKCIÓ VÁLASZTÓ SÁV */
+.zone-bar {
+  padding: 14px 18px;
+}
+
+.zone-bar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.zone-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--cyan-hud);
+}
+
+.zone-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.zone-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.zone-btn {
+  background: var(--bg-input);
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 10px 12px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.zone-btn:hover {
+  color: var(--text);
+  border-color: rgba(255, 184, 0, 0.45);
+}
+
+.zone-btn.active {
+  background: linear-gradient(135deg, rgba(255, 184, 0, 0.24), rgba(225, 29, 72, 0.16));
+  color: var(--gold);
+  border-color: var(--border-active);
+  box-shadow: 0 0 18px rgba(255, 184, 0, 0.22);
+  font-weight: 700;
+}
+
+/* NAVIGÁCIÓS FÜLEK */
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.tab {
+  background: var(--bg-elevated);
+  backdrop-filter: blur(12px);
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  flex: 1;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tab-code {
+  opacity: 0.65;
+  font-weight: 700;
+}
+
+.tab:hover {
+  color: var(--text);
+  border-color: rgba(255, 184, 0, 0.4);
+}
+
+.tab.active {
+  background: linear-gradient(135deg, rgba(255, 184, 0, 0.22), rgba(225, 29, 72, 0.16));
+  color: var(--gold);
+  font-weight: 700;
+  border-color: var(--border-active);
+  box-shadow: 0 0 22px rgba(255, 184, 0, 0.18);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--gold);
+}
+
+.week-nav button {
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  cursor: pointer;
+  padding: 7px 12px;
+  font-size: 0.75rem;
+}
+
+.week-nav button:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* 3 OSZLOPOS TÁBLÁZAT */
+.table-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(5, 8, 16, 0.62);
+}
+
+.schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.schedule-table th,
+.schedule-table td {
+  text-align: left;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.schedule-table th {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--gold);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(255, 184, 0, 0.06);
+}
+
+.schedule-table td:nth-child(2) {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--cyan-hud);
+  font-size: 0.88rem;
+}
+
+.schedule-table tr:last-child td {
+  border-bottom: none;
+}
+
+.schedule-table tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* GÖRGETHETŐ 6 HÓNAPOS TERVEZŐ SOROK */
+.month-divider {
+  margin: 18px 0 6px;
+  padding: 6px 12px;
+  border-left: 3px solid var(--gold);
+  background: rgba(255, 184, 0, 0.06);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.planner-row {
+  display: grid;
+  grid-template-columns: 165px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.planner-row strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86rem;
+}
+
+.planner-row small {
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.planner-row input {
+  margin-bottom: 0;
+}
+
+.planner-row.locked {
+  opacity: 0.45;
+}
+
+.save-btn {
+  background: rgba(30, 41, 59, 0.92);
+  color: #f1f5f9;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  cursor: pointer;
+  font-weight: 700;
+  min-width: 104px;
+}
+
+.save-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.save-btn.is-saved {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.5);
+}
+
+.save-btn:disabled {
+  background: rgba(51, 65, 85, 0.5);
+  color: var(--muted);
+  border-color: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.section-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(255, 184, 0, 0.15);
+  color: var(--gold);
+  border: 1px solid rgba(255, 184, 0, 0.35);
+}
+
+.section-pill.vip {
+  background: rgba(225, 29, 72, 0.18);
+  color: #fda4af;
+  border-color: rgba(225, 29, 72, 0.45);
+}
+
+.section-pill.cafe {
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--cyan-hud);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.error {
+  color: var(--danger);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .zone-buttons {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .planner-row {
+    grid-template-columns: 1fr;
+  }
+}
+.team-table-selector {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.team-tab-btn {
+  background: var(--bg-input);
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 9px 10px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.team-tab-btn:hover {
+  color: var(--text);
+  border-color: rgba(255, 184, 0, 0.45);
+}
+
+.team-tab-btn.active {
+  background: linear-gradient(135deg, rgba(255, 184, 0, 0.24), rgba(225, 29, 72, 0.16));
+  color: var(--gold);
+  border-color: var(--border-active);
+  box-shadow: 0 0 16px rgba(255, 184, 0, 0.2);
+  font-weight: 700;
+}
+
+.team-shift-item {
+  display: block;
+  padding: 2px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 640px) {
+  .team-table-selector {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.admin-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: rgba(255, 184, 0, 0.1);
+  border: 1px solid rgba(255, 184, 0, 0.4);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.admin-badge {
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.admin-stats {
+  color: var(--cyan-hud);
+  font-size: 0.75rem;
+}
+
+.schedule-table.compact th,
+.schedule-table.compact td {
+  padding: 8px 12px;
+  font-size: 0.84rem;
+}
+
+.team-entries-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.team-shift-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 184, 0, 0.08);
+  border: 1px solid rgba(255, 184, 0, 0.24);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
