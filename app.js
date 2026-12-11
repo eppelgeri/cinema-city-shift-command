@@ -320,19 +320,49 @@ async function renderPlanner6Months() {
 
       saveBtn.addEventListener('click', async () => {
         const rawText = inputEl.value.trim();
-        let finalShift = 'Szabadnap';
+        saveBtn.textContent = '...';
 
-        if (rawText && rawText.toLowerCase() !== 'szabadnap') {
+        // Ha üresre törölted a mezőt, töröljük a nap bejegyzését (ne írjon be automatikusan szabadnapot)
+        if (!rawText) {
+          const { error: delError } = await supabaseClient
+            .from('shifts')
+            .delete()
+            .eq('user_id', currentUser.id)
+            .eq('shift_date', iso);
+
+          if (delError) {
+            console.error('Supabase törlési hiba:', delError);
+            saveBtn.classList.remove('is-saved');
+            saveBtn.textContent = 'Hiba!';
+            alert('Nem sikerült törölni: ' + delError.message);
+            setTimeout(() => {
+              saveBtn.textContent = 'Mentés';
+            }, 1800);
+            return;
+          }
+
+          inputEl.value = '';
+          saveBtn.classList.remove('is-saved');
+          saveBtn.textContent = 'Mentés';
+
+          await updateLiveSectionMonitor();
+          await renderWeeklySummary();
+          await renderTeamView();
+          return;
+        }
+
+        let finalShift = rawText;
+        if (rawText.toLowerCase() === 'szabadnap') {
+          finalShift = 'Szabadnap';
+        } else {
           const existingSec = detectSection(rawText);
           if (existingSec) {
             finalShift = rawText.replace(new RegExp(existingSec, 'i'), activeZone);
           } else {
             finalShift = `${rawText} — ${activeZone}`;
           }
-          inputEl.value = finalShift;
         }
-
-        saveBtn.textContent = '...';
+        inputEl.value = finalShift;
 
         const payload = isAdmin
           ? {
@@ -449,10 +479,30 @@ async function renderAdminShiftEditor(startISO, endISO, profileMap) {
       const targetUserId = btn.dataset.userId;
       const targetDate = btn.dataset.date;
       const inputEl = document.getElementById(btn.dataset.inputId);
-      const approvedText = (inputEl?.value || '').trim() || 'Szabadnap';
+      const approvedText = (inputEl?.value || '').trim();
 
       btn.disabled = true;
       btn.textContent = '...';
+
+      if (!approvedText) {
+        const { error: delErr } = await supabaseClient
+          .from('shifts')
+          .delete()
+          .eq('user_id', targetUserId)
+          .eq('shift_date', targetDate);
+
+        btn.disabled = false;
+        if (delErr) {
+          alert('Hiba a törlésnél: ' + delErr.message);
+          btn.textContent = 'Véglegesít';
+          return;
+        }
+        btn.textContent = 'Mentve ✓';
+        await renderTeamView();
+        await updateLiveSectionMonitor();
+        await renderWeeklySummary();
+        return;
+      }
 
       const { error: upErr } = await supabaseClient
         .from('shifts')
