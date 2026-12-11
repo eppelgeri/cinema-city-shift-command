@@ -33,6 +33,19 @@ let teamWeekOffset = 0;
 let activeZone = 'Büfé';
 let selectedTeamSection = 'Büfé';
 
+function setAuthMode(mode) {
+  const isRegister = mode === 'register';
+  const loginPanel = document.getElementById('login-panel');
+  const registerPanel = document.getElementById('register-panel');
+  const headingEl = document.getElementById('auth-heading');
+
+  if (loginPanel) loginPanel.classList.toggle('hidden', isRegister);
+  if (registerPanel) registerPanel.classList.toggle('hidden', !isRegister);
+  if (headingEl) {
+    headingEl.textContent = isRegister ? 'Regisztráció' : 'Beosztás & Szekció Figyelő';
+  }
+}
+
 function applySectionSelectionUI(sectionLabel) {
   if (!sectionLabel) return;
   activeZone = sectionLabel;
@@ -66,6 +79,10 @@ function showAppShell(isLoggedIn) {
   if (loginView) loginView.classList.toggle('hidden', isLoggedIn);
   if (mainApp) mainApp.classList.toggle('hidden', !isLoggedIn);
   if (appView) appView.classList.toggle('hidden', !isLoggedIn);
+
+  if (!isLoggedIn) {
+    setAuthMode('login');
+  }
 }
 
 function formatDateISO(date) {
@@ -122,8 +139,12 @@ function extractTimeRange(shiftText, sectionName) {
 }
 
 function formatShiftBadge(shiftText) {
-  if (!shiftText || shiftText === 'Nincs beírva') return `<span style="color: var(--muted)">Nincs beírva</span>`;
-  if (shiftText === 'Szabadnap') return `<span style="color: var(--muted)">Szabadnap</span>`;
+  if (!shiftText || shiftText === 'Nincs beírva') {
+    return `<span style="color: var(--muted)">Nincs beírva</span>`;
+  }
+  if (shiftText === 'Szabadnap') {
+    return `<span style="color: var(--muted)">Szabadnap</span>`;
+  }
 
   const sec = detectSection(shiftText);
   if (sec) {
@@ -241,7 +262,7 @@ async function renderPlanner6Months() {
 
   const { data: shifts, error } = await supabaseClient
     .from('shifts')
-    .select('shift_date, shift_text')
+    .select('shift_date, requested_text, shift_text, status')
     .eq('user_id', currentUser.id)
     .gte('shift_date', formatDateISO(startDate))
     .lte('shift_date', formatDateISO(endDate));
@@ -252,7 +273,7 @@ async function renderPlanner6Months() {
 
   const shiftMap = {};
   (shifts || []).forEach(s => {
-    shiftMap[s.shift_date] = s.shift_text;
+    shiftMap[s.shift_date] = s.requested_text || s.shift_text || '';
   });
 
   const list = document.getElementById('planner-list') || document.getElementById('planner-container');
@@ -284,7 +305,7 @@ async function renderPlanner6Months() {
       row.className = `planner-row ${locked ? 'locked' : ''}`;
       row.innerHTML = `
         <div><strong>${iso}</strong><br><small>${dayName} ${locked ? '🔒' : ''}</small></div>
-        <input type="text" id="input-${iso}" value="${savedVal}" placeholder="pl. 14:00 - 22:30" ${locked ? 'disabled' : ''}>
+        <input type="text" id="input-${iso}" value="${savedVal.replace(/"/g, '&quot;')}" placeholder="pl. 14:00 - 22:30" ${locked ? 'disabled' : ''}>
         <button type="button" class="save-btn ${isSaved ? 'is-saved' : ''}" data-date="${iso}" ${locked ? 'disabled' : ''}>${isSaved ? 'Mentve ✓' : 'Mentés'}</button>
       `;
       list.appendChild(row);
@@ -312,17 +333,28 @@ async function renderPlanner6Months() {
         }
 
         saveBtn.textContent = '...';
-        const { error: saveError } = await supabaseClient
-          .from('shifts')
-          .upsert(
-            {
+
+        const payload = isAdmin
+          ? {
               user_id: currentUser.id,
               shift_date: iso,
               shift_text: finalShift,
+              status: 'approved',
+              updated_by: currentUser.id,
               updated_at: new Date().toISOString()
-            },
-            { onConflict: 'user_id,shift_date' }
-          );
+            }
+          : {
+              user_id: currentUser.id,
+              shift_date: iso,
+              requested_text: finalShift,
+              shift_text: finalShift,
+              status: 'pending',
+              updated_at: new Date().toISOString()
+            };
+
+        const { error: saveError } = await supabaseClient
+          .from('shifts')
+          .upsert(payload, { onConflict: 'user_id,shift_date' });
 
         if (saveError) {
           console.error('Supabase mentési hiba:', saveError);
@@ -344,6 +376,113 @@ async function renderPlanner6Months() {
       });
     }
   }
+}
+
+async function renderAdminShiftEditor(startISO, endISO, profileMap) {
+  const editorBox = document.getElementById('admin-shift-editor');
+  const tbody = document.getElementById('admin-requests-tbody');
+  if (!editorBox || !tbody) return;
+
+  if (!isAdmin) {
+    editorBox.classList.add('hidden');
+    tbody.innerHTML = '';
+    return;
+  }
+
+  editorBox.classList.remove('hidden');
+
+  const { data: rows, error } = await supabaseClient
+    .from('shifts')
+    .select('id, user_id, shift_date, requested_text, shift_text, status')
+    .gte('shift_date', startISO)
+    .lte('shift_date', endISO)
+    .order('shift_date', { ascending: true });
+
+  if (error) {
+    console.error('Admin igények lekérési hiba:', error);
+    tbody.innerHTML = `<tr><td colspan="5">Hiba a kérések betöltésekor.</td></tr>`;
+    return;
+  }
+
+  if (!rows || rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color: var(--muted);">Erre a hétre még nincs leadott igény vagy műszak.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, idx) => {
+    const personName = profileMap[r.user_id] || r.user_id;
+    const reqText = r.requested_text || r.shift_text || '—';
+    const finalText = r.shift_text || r.requested_text || '';
+    const statusLabel = r.status === 'approved' ? 'VÉGLEGES' : 'FÜGGŐBEN';
+
+    return `
+      <tr>
+        <td><strong>${r.shift_date}</strong><br><small style="color: var(--muted);">${statusLabel}</small></td>
+        <td>${personName}</td>
+        <td><span style="color: var(--cyan-hud);">${reqText}</span></td>
+        <td>
+          <input
+            type="text"
+            id="admin-final-input-${idx}"
+            value="${finalText.replace(/"/g, '&quot;')}"
+            placeholder="pl. 14:00 - 22:00 — Büfé"
+            style="margin-bottom: 0;"
+          />
+        </td>
+        <td>
+          <button
+            type="button"
+            class="save-btn admin-approve-btn"
+            data-user-id="${r.user_id}"
+            data-date="${r.shift_date}"
+            data-input-id="admin-final-input-${idx}"
+          >
+            Véglegesít
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('.admin-approve-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const targetUserId = btn.dataset.userId;
+      const targetDate = btn.dataset.date;
+      const inputEl = document.getElementById(btn.dataset.inputId);
+      const approvedText = (inputEl?.value || '').trim() || 'Szabadnap';
+
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      const { error: upErr } = await supabaseClient
+        .from('shifts')
+        .upsert(
+          {
+            user_id: targetUserId,
+            shift_date: targetDate,
+            shift_text: approvedText,
+            status: 'approved',
+            updated_by: currentUser.id,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'user_id,shift_date' }
+        );
+
+      btn.disabled = false;
+
+      if (upErr) {
+        alert('Hiba a véglegesítésnél: ' + upErr.message);
+        btn.textContent = 'Véglegesít';
+        return;
+      }
+
+      btn.classList.add('is-saved');
+      btn.textContent = 'Mentve ✓';
+      await renderTeamView();
+      await updateLiveSectionMonitor();
+      await renderWeeklySummary();
+    });
+  });
 }
 
 async function renderTeamView() {
@@ -469,6 +608,8 @@ async function renderTeamView() {
   }
 
   tbody.innerHTML = rowsHtml;
+
+  await renderAdminShiftEditor(startISO, endISO, profileMap);
 }
 
 async function initApp(user) {
@@ -524,8 +665,8 @@ async function initApp(user) {
   }
 
   const sendEmailsBtn = document.getElementById('send-weekly-emails-btn');
-  if (sendEmailsBtn && isAdmin) {
-    sendEmailsBtn.classList.remove('hidden');
+  if (sendEmailsBtn) {
+    sendEmailsBtn.classList.toggle('hidden', !isAdmin);
   }
 
   await renderWeeklySummary();
@@ -535,6 +676,26 @@ async function initApp(user) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  setAuthMode('login');
+
+  // Nézetváltás: Belépés <-> Regisztráció
+  const showRegisterBtn = document.getElementById('show-register-btn');
+  const showLoginBtn = document.getElementById('show-login-btn');
+
+  if (showRegisterBtn) {
+    showRegisterBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      setAuthMode('register');
+    });
+  }
+
+  if (showLoginBtn) {
+    showLoginBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      setAuthMode('login');
+    });
+  }
+
   // Szekció választó gombok (.zone-btn és .sec-btn támogatással)
   document.querySelectorAll('.zone-btn, .sec-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -614,26 +775,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Belépés űrlap (#login-form)
-  const loginForm = document.getElementById('login-form');
-  if (loginForm) {
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = (document.getElementById('email')?.value || '').trim();
-      const password = document.getElementById('password')?.value || '';
-      const errEl = document.getElementById('login-error');
-
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) {
-        if (errEl) errEl.textContent = 'Hibás e-mail vagy jelszó!';
-        else alert('Hibás e-mail vagy jelszó: ' + error.message);
-      } else {
-        if (errEl) errEl.textContent = '';
-        await initApp(data.user);
-      }
-    });
-  }
-
   // Belépés gomb (#login-btn)
   const loginBtn = document.getElementById('login-btn');
   if (loginBtn) {
@@ -675,24 +816,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (registerBtn) {
     registerBtn.addEventListener('click', async () => {
       const fullName = (document.getElementById('reg-fullname')?.value || '').trim();
-      const selectedRole = (document.getElementById('reg-role')?.value || 'bufe').trim().toLowerCase();
       const email = (
+        document.getElementById('reg-email-input')?.value ||
         document.getElementById('email-input')?.value ||
-        document.getElementById('email')?.value ||
         ''
       ).trim();
-      const password =
-        document.getElementById('password-input')?.value ??
-        document.getElementById('password')?.value ??
-        '';
+      const password = document.getElementById('reg-password-input')?.value ?? '';
+      const passwordConfirm = document.getElementById('reg-password-confirm')?.value ?? '';
+      const selectedRole = (document.getElementById('reg-role')?.value || 'bufe').trim().toLowerCase();
 
-      if (!fullName || !email || !password) {
-        alert('Kérlek töltsd ki a teljes nevet, az email címet és a jelszót is!');
+      if (!fullName || !email || !password || !passwordConfirm) {
+        alert('Kérlek töltsd ki a teljes nevet, az email címet, a jelszót és a jelszó megerősítését is!');
         return;
       }
 
       if (password.length < 6) {
         alert('A jelszónak legalább 6 karakter hosszúnak kell lennie!');
+        return;
+      }
+
+      if (password !== passwordConfirm) {
+        alert('A két jelszó nem egyezik!');
         return;
       }
 
@@ -719,10 +863,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       if (data?.session && data?.user) {
+        await supabaseClient
+          .from('profiles')
+          .upsert(
+            {
+              id: data.user.id,
+              email,
+              full_name: fullName,
+              role: selectedRole
+            },
+            { onConflict: 'id' }
+          );
+
         alert('Sikeres regisztráció! Beléptél a rendszerbe.');
         await initApp(data.user);
       } else {
         alert('Sikeres regisztráció! Ellenőrizd az email fiókodat a megerősítéshez, majd lépj be.');
+        setAuthMode('login');
       }
     });
   }
@@ -755,7 +912,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const endISO = formatDateISO(sunday);
 
       const confirmed = confirm(
-        `Biztosan kiküldöd a ${startISO} – ${endISO} hét beosztását emailben a beosztott kollégáknak?`
+        `Biztosan kiküldöd a ${startISO} – ${endISO} hét véglegesített beosztását emailben a beosztott kollégáknak?`
       );
       if (!confirmed) return;
 
@@ -796,50 +953,3 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 });
-function bindAuthSwitchers() {
-  const showRegBtn =
-    document.getElementById('show-register-btn') ||
-    document.querySelector('[data-auth-switch="register"]');
-  const showLoginBtn =
-    document.getElementById('show-login-btn') ||
-    document.querySelector('[data-auth-switch="login"]');
-
-  const loginPanel =
-    document.getElementById('login-panel') ||
-    document.getElementById('login-form-box');
-  const registerPanel =
-    document.getElementById('register-panel') ||
-    document.getElementById('register-form-box');
-  const headingEl = document.getElementById('auth-heading');
-
-  function switchTo(mode) {
-    const isReg = mode === 'register';
-    if (loginPanel) loginPanel.classList.toggle('hidden', isReg);
-    if (registerPanel) registerPanel.classList.toggle('hidden', !isReg);
-    if (headingEl) {
-      headingEl.textContent = isReg ? 'Regisztráció' : 'Aréna Pláza Mozi beosztás';
-    }
-  }
-
-  if (showRegBtn && !showRegBtn.dataset.bound) {
-    showRegBtn.dataset.bound = '1';
-    showRegBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      switchTo('register');
-    });
-  }
-
-  if (showLoginBtn && !showLoginBtn.dataset.bound) {
-    showLoginBtn.dataset.bound = '1';
-    showLoginBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      switchTo('login');
-    });
-  }
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bindAuthSwitchers);
-} else {
-  bindAuthSwitchers();
-}
